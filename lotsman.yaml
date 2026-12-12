@@ -15,6 +15,7 @@ rollback: provider
 database:
   provider: supabase
   migrations: supabase/migrations
+  new_migration: supabase migration new
   apply_workflow: supabase-migrations.yml
   after_deploy_input: after_deploy
   deliver:
