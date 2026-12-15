@@ -36,6 +36,14 @@ an existing one, and keep it additive: a destructive migration (a drop, a trunca
 decided by the owner. Mark a migration that must wait until the new code is live with the comment
 line `-- lotsman: after-deploy` at its top.
 
+## Tests
+
+Fake only what we do not own: run our routes and the database for real, and fake an outside API at
+its client. Parts that must agree are proven by a scenario of their real code in `tests/scenarios/`
+(a route handler against a PGlite database migrated from `supabase/migrations/`). Never copy another
+part's logic into a test; import it. Unit tests for pure functions, adapter tests at the outside
+boundary. A bug fix adds a scenario. Details and the pattern: [docs/testing.md](docs/testing.md).
+
 ## Style
 
 The style of the app lives in `app/tokens.json`: its colours, fonts, sizes and radii, and whether the
