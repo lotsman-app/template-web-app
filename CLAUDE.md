@@ -40,7 +40,8 @@ line `-- lotsman: after-deploy` at its top.
 
 Fake only what we do not own: run our routes and the database for real, and fake an outside API at
 its client. Parts that must agree are proven by a scenario of their real code in `tests/scenarios/`
-(a route handler against a PGlite database migrated from `supabase/migrations/`). Never copy another
+(a route handler against a cloned Postgres database migrated from `supabase/migrations/`; tests need
+`LOTSMAN_TEST_DATABASE_URL`, and `npm test` stops without it). Never copy another
 part's logic into a test; import it. Unit tests for pure functions, adapter tests at the outside
 boundary. A bug fix adds a scenario. Details and the pattern: [docs/testing.md](docs/testing.md).
 

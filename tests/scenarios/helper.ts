@@ -1,35 +1,30 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { PGlite } from '@electric-sql/pglite';
-
 import { useDb } from '../../app/lib/db.ts';
+import { testDatabase } from '../helpers/db.ts';
 
-const MIGRATIONS = new URL('../../supabase/migrations/', import.meta.url).pathname;
-
-// An in-process Postgres with every migration of the app applied in file order.
-// No browser, no network, no Docker.
-export async function migratedDatabase(): Promise<PGlite> {
-  const db = new PGlite();
-  for (const file of readdirSync(MIGRATIONS)
-    .filter((name) => name.endsWith('.sql'))
-    .sort()) {
-    await db.exec(readFileSync(join(MIGRATIONS, file), 'utf8'));
+// Puts the database of this test file behind the app's server code, as the route handlers see it.
+// The database is a clone of the migrated schema, so the scenario sees what production gets. Each
+// world starts with every table of `public` empty, so a test never sees the rows of an earlier one.
+// No browser, no network.
+export async function scenarioWorld(): Promise<{
+  db: { query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }> };
+  close: () => Promise<void>;
+}> {
+  const { client } = await testDatabase();
+  const tables = await client.query<{ name: string }>(
+    `select format('%I.%I', schemaname, tablename) as name from pg_tables where schemaname = 'public'`,
+  );
+  if (tables.rows.length > 0) {
+    await client.query(
+      `truncate ${tables.rows.map((table) => table.name).join(', ')} restart identity cascade`,
+    );
   }
-  return db;
-}
-
-// Puts the database behind the app's server code, as the route handlers see it.
-export async function scenarioWorld(): Promise<{ db: PGlite; close: () => Promise<void> }> {
-  const db = await migratedDatabase();
   useDb({
-    query: async (sql, params) => ({ rows: (await db.query(sql, params)).rows as never[] }),
+    query: async (sql, params) => ({ rows: (await client.query(sql, params)).rows as never[] }),
   });
   return {
-    db,
+    db: client,
     close: async () => {
       useDb(null);
-      await db.close();
     },
   };
 }
