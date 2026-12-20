@@ -1,0 +1,15 @@
+# Security updates only: routine version-update PRs are off
+# (open-pull-requests-limit 0); security PRs still open.
+# Major bumps are ignored.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 3
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
