@@ -28,6 +28,18 @@ file fully before changing anything.
 - `vercel.json` fixes the function region to `fra1`. It holds no environment variable and no secret.
 - Prefer the standard library and the existing dependencies.
 
+## Checks
+
+Each check below runs on your machine before a push and again in CI; none of them may be turned off.
+
+- **Typecheck** (`npm run typecheck`): TypeScript finds type errors.
+- **Lint** (`npm run lint`): oxlint finds mistakes in the code.
+- **Tests** (`npm test`): the smoke test and the scenarios run against a real Postgres.
+- **Secret scan** (gitleaks, rules in `.gitleaks.toml`): looks for keys and tokens in the commits you push. The pre-push hook `.githooks/pre-push` runs it, then typecheck and lint, and blocks the push on any failure; the CI job `secret-scan` runs it again on every pull request.
+- **Dependabot security updates** (`.github/dependabot.yml`): opens pull requests for dependencies with a known security fix.
+
+Do not disable, loosen or bypass any of these checks: no `git push --no-verify`, no edit of the hook, `.gitleaks.toml` or the workflow to make a finding go away, no `core.hooksPath` change. If a finding is a false alarm or a check blocks you, report it. `npm ci` enables the hook and installs the pinned gitleaks; if the download failed, run `node scripts/install-gitleaks.mjs`.
+
 ## Database migrations
 
 Migrations live in `supabase/migrations/` and are applied to production by the

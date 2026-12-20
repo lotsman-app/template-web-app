@@ -1,0 +1,13 @@
+# Secret-scan configuration, used by the pre-push hook (.githooks/pre-push) and by CI.
+# This file is the only place to allow-list a finding. Every change here must be reviewed.
+# Prefer removing the secret over allow-listing it.
+title = "gitleaks config"
+
+[extend]
+useDefault = true
+
+# Example (keep entries narrow: a path plus a regex, never a whole directory of code):
+# [[allowlists]]
+# description = "why this is not a secret"
+# paths = ['''tests/fixtures/example\.txt''']
+# regexes = ['''EXAMPLE_NOT_A_SECRET''']

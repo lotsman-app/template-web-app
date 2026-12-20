@@ -27,6 +27,17 @@ pipeline to build on.
 `lotsman.yaml` and `lotsman.policy.json` point to the schemas that Lotsman publishes, so an editor
 checks them as you type. No copy of a schema lives here.
 
+## Checks
+
+- **Typecheck and lint** (`npm run typecheck`, `npm run lint`): find type errors and mistakes in the code.
+- **Tests** (`npm test`): the smoke test and the scenarios, on a real Postgres.
+- **Secret scan**: gitleaks looks for keys and tokens in the commits you push, with the rules of `.gitleaks.toml`. The pre-push hook `.githooks/pre-push` runs it before every push, then typecheck and lint, and blocks the push when any of them fails. The `secret-scan` job of `.github/workflows/ci.yml` runs it again on every pull request and on `main`. It needs no secret.
+- **Dependabot security updates** (`.github/dependabot.yml`): pull requests for dependencies with a known security fix.
+
+`npm ci` turns the hook on (it sets `core.hooksPath` to `.githooks` when this folder is the top of its own git repository) and installs the pinned, checksum-verified gitleaks into `node_modules/.gitleaks/`. If the download fails, `npm ci` still succeeds; run `node scripts/install-gitleaks.mjs` or put gitleaks on your PATH, because the hook blocks the push while gitleaks is missing.
+
+These checks must not be disabled, loosened or bypassed, by people or by agents: no `git push --no-verify`, no edits to the hook, `.gitleaks.toml` or the workflow to silence a finding.
+
 ## Checks that must not block a merge
 
 Lotsman merges in batches and judges the batch commit on `lotsman/batch-**` by every check CI

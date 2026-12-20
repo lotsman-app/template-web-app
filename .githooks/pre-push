@@ -1,0 +1,63 @@
+#!/bin/sh
+# The pre-push hook: the checks CI would fail the push on, run before the push leaves.
+# Enabled by `npm ci` (the `prepare` script sets core.hooksPath to .githooks and installs gitleaks).
+#   1. gitleaks over the commits being pushed, with .gitleaks.toml (same command form as the CI
+#      security job in .github/workflows/ci.yml)
+#   2. npm run typecheck
+#   3. npm run lint
+# Git passes the remote name as $1 and one line per pushed ref on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# Any failure exits non-zero with the tool's own output. A missing gitleaks binary fails too.
+# PRE_PUSH_SKIP_TYPECHECK_LINT=1 skips steps 2 and 3 (a test-only switch: the hook's own test
+# pushes from a scratch repository); without it the hook always runs them.
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+REMOTE=${1:-origin}
+ZERO=0000000000000000000000000000000000000000
+
+GITLEAKS="$ROOT/node_modules/.gitleaks/gitleaks"
+if [ ! -x "$GITLEAKS" ]; then
+  GITLEAKS=$(command -v gitleaks || true)
+fi
+if [ -z "$GITLEAKS" ]; then
+  echo "pre-push: gitleaks is not installed, so the push is blocked." >&2
+  echo "pre-push: run 'npm ci' (or 'node scripts/install-gitleaks.mjs') to install the pinned release." >&2
+  exit 1
+fi
+
+# The commits a pushed ref adds: since the remote's sha for an existing branch, since the merge base
+# with the remote's base branch for a new one, else everything no remote branch has.
+log_opts_for() {
+  sha=$1
+  remote_sha=$2
+  if [ "$remote_sha" != "$ZERO" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    echo "$remote_sha..$sha"
+    return
+  fi
+  head_ref=$(git symbolic-ref -q "refs/remotes/$REMOTE/HEAD" 2>/dev/null || true)
+  for ref in $head_ref "refs/remotes/$REMOTE/main" refs/remotes/origin/main; do
+    if [ -n "$ref" ] && base=$(git merge-base "$sha" "$ref" 2>/dev/null); then
+      echo "$base..$sha"
+      return
+    fi
+  done
+  echo "$sha --not --remotes"
+}
+
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [ -n "$local_sha" ] || continue
+  [ "$local_sha" = "$ZERO" ] && continue # a branch deletion pushes no commits
+  log_opts=$(log_opts_for "$local_sha" "$remote_sha")
+  echo "pre-push: gitleaks over $log_opts"
+  if ! "$GITLEAKS" git --config "$ROOT/.gitleaks.toml" --redact --verbose --log-opts="$log_opts" . </dev/null; then
+    echo "pre-push: gitleaks found a secret in the commits being pushed; the push is blocked." >&2
+    exit 1
+  fi
+done
+
+if [ "$PRE_PUSH_SKIP_TYPECHECK_LINT" != "1" ]; then
+  cd "$ROOT" || exit 1
+  npm run typecheck || { echo "pre-push: typecheck failed; the push is blocked." >&2; exit 1; }
+  npm run lint || { echo "pre-push: lint failed; the push is blocked." >&2; exit 1; }
+fi
+exit 0

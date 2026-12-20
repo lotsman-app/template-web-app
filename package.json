@@ -7,6 +7,7 @@
     "node": "22.x"
   },
   "scripts": {
+    "prepare": "(git rev-parse --show-toplevel >/dev/null 2>&1 && [ \"$(git rev-parse --show-toplevel)\" = \"$(pwd -P)\" ] && [ -d .githooks ] && git config core.hooksPath .githooks || true) && (node scripts/install-gitleaks.mjs || true)",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
